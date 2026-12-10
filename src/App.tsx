@@ -334,7 +334,7 @@ export default function App() {
           >
             <div className="relative w-8 h-8 rounded-xl overflow-hidden border border-amber-400/70 shadow-md shadow-amber-950/60 shrink-0 bg-amber-950/40">
               <img
-                src="/assets/aistudio/Petualangan_Pantai_Saat_Senja_3b752ed4.png"
+                src="./assets/aistudio/Petualangan_Pantai_Saat_Senja_3b752ed4.png"
                 alt="Beach Explorer Logo"
                 className="w-full h-full object-cover object-top"
               />
@@ -385,7 +385,7 @@ export default function App() {
           >
             <div className="relative w-9 h-9 rounded-xl overflow-hidden border border-amber-400/70 shadow-md shadow-amber-950/50 shrink-0 bg-amber-950/40 group-hover:border-amber-300 transition-colors">
               <img
-                src="/assets/aistudio/Petualangan_Pantai_Saat_Senja_3b752ed4.png"
+                src="./assets/aistudio/Petualangan_Pantai_Saat_Senja_3b752ed4.png"
                 alt="Beach Explorer Logo"
                 className="w-full h-full object-cover object-top group-hover:scale-110 transition-transform duration-300"
               />

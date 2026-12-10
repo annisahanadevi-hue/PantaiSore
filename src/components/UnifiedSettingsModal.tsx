@@ -160,7 +160,7 @@ export const UnifiedSettingsModal: React.FC<UnifiedSettingsModalProps> = ({
           <div className="flex items-center gap-3">
             <div className="relative w-10 h-10 rounded-xl overflow-hidden border border-amber-400/60 shadow-md shrink-0 bg-amber-950/40">
               <img
-                src="/assets/aistudio/Petualangan_Pantai_Saat_Senja_3b752ed4.png"
+                src="./assets/aistudio/Petualangan_Pantai_Saat_Senja_3b752ed4.png"
                 alt="Beach Explorer Logo"
                 className="w-full h-full object-cover object-top"
               />
@@ -252,7 +252,7 @@ export const UnifiedSettingsModal: React.FC<UnifiedSettingsModalProps> = ({
             <div className="relative rounded-2xl overflow-hidden border border-amber-500/40 bg-gradient-to-r from-amber-950/70 via-neutral-900/90 to-amber-950/50 p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-4 shadow-xl">
               <div className="relative w-36 sm:w-44 aspect-[16/9] rounded-xl overflow-hidden border border-amber-400/50 shadow-md shrink-0 bg-neutral-900">
                 <img
-                  src="/assets/aistudio/Layar_Pemuatan_Pantai_Tropis_Sunset_08089627.png"
+                  src="./assets/aistudio/Layar_Pemuatan_Pantai_Tropis_Sunset_08089627.png"
                   alt="Beach Explorer Artwork Landscape"
                   className="w-full h-full object-cover object-center hover:scale-105 transition-transform duration-500"
                 />

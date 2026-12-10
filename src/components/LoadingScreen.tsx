@@ -76,7 +76,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
         <div
           className="absolute inset-0 bg-cover bg-center filter blur-2xl scale-110 opacity-40 brightness-75 transition-all duration-1000"
           style={{
-            backgroundImage: "url('/assets/aistudio/Layar_Pemuatan_Pantai_Tropis_Sunset_08089627.png')",
+            backgroundImage: "url('./assets/aistudio/Layar_Pemuatan_Pantai_Tropis_Sunset_08089627.png')",
           }}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/60 to-neutral-950/80" />
@@ -87,7 +87,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
         {/* Landscape Artwork Frame (Fits within screen height on mobile landscape and portrait) */}
         <div className="relative w-full aspect-[16/9] max-h-[66vh] sm:max-h-[74vh] md:max-h-[78vh] rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl shadow-amber-950/90 border border-amber-500/40 bg-neutral-900 group">
           <img
-            src="/assets/aistudio/Layar_Pemuatan_Pantai_Tropis_Sunset_08089627.png"
+            src="./assets/aistudio/Layar_Pemuatan_Pantai_Tropis_Sunset_08089627.png"
             alt="Beach Explorer - Layar Pemuatan Pantai Tropis Sunset"
             className="w-full h-full object-cover object-center transition-transform duration-1000 group-hover:scale-[1.01]"
           />

@@ -99,7 +99,7 @@ export const MobileMenuModal: React.FC<MobileMenuModalProps> = ({
           <div className="flex items-center gap-2.5">
             <div className="relative w-8 h-8 rounded-lg overflow-hidden border border-amber-400/60 shadow-sm shrink-0 bg-amber-950/40">
               <img
-                src="/assets/aistudio/Petualangan_Pantai_Saat_Senja_3b752ed4.png"
+                src="./assets/aistudio/Petualangan_Pantai_Saat_Senja_3b752ed4.png"
                 alt="Beach Explorer Logo"
                 className="w-full h-full object-cover object-top"
               />
