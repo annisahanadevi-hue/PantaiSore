@@ -120,6 +120,7 @@ export class BeachVRControls {
     document.addEventListener('visibilitychange', this.onVisibilityChange);
 
     document.addEventListener('pointerlockchange', this.onPointerLockChange);
+    document.addEventListener('pointerlockerror', this.onPointerLockError);
     this.domElement.addEventListener('mousemove', this.onMouseMove);
     this.domElement.addEventListener('mousedown', this.onMouseDown);
     window.addEventListener('mouseup', this.onMouseUp);
@@ -151,15 +152,43 @@ export class BeachVRControls {
   };
 
   public lockPointer() {
-    this.domElement.requestPointerLock?.();
+    if (typeof document === 'undefined' || !this.domElement?.isConnected) return;
+    if (document.pointerLockElement === this.domElement) return;
+    if (typeof this.domElement.requestPointerLock !== 'function') return;
+
+    // Require an active transient user gesture to avoid Chromium NotAllowedError
+    const userActivation = (navigator as Navigator & { userActivation?: { isActive: boolean } })
+      .userActivation;
+    if (userActivation && !userActivation.isActive) return;
+
+    try {
+      const result = this.domElement.requestPointerLock() as unknown as Promise<void> | undefined;
+      if (result && typeof result.catch === 'function') {
+        result.catch(() => {
+          this.isLocked = false;
+        });
+      }
+    } catch {
+      this.isLocked = false;
+    }
   }
 
   public unlockPointer() {
-    document.exitPointerLock?.();
+    try {
+      if (document.pointerLockElement) {
+        document.exitPointerLock?.();
+      }
+    } catch {
+      this.isLocked = false;
+    }
   }
 
   private onPointerLockChange = () => {
     this.isLocked = document.pointerLockElement === this.domElement;
+  };
+
+  private onPointerLockError = () => {
+    this.isLocked = false;
   };
 
   private onMouseDown = (event: MouseEvent) => {
@@ -727,6 +756,7 @@ export class BeachVRControls {
     window.removeEventListener('blur', this.resetMovementInput);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     document.removeEventListener('pointerlockchange', this.onPointerLockChange);
+    document.removeEventListener('pointerlockerror', this.onPointerLockError);
     this.domElement.removeEventListener('mousemove', this.onMouseMove);
     this.domElement.removeEventListener('mousedown', this.onMouseDown);
     window.removeEventListener('mouseup', this.onMouseUp);

@@ -1198,15 +1198,17 @@ export const BeachScene: React.FC<BeachSceneProps> = ({
     }
   }, [onItemInspect, onShellCollected]);
 
-  const handleCanvasClick = () => {
+  const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     beachAudio.resume();
     if (hoveredItemRef.current) {
       triggerActiveInteraction();
-    } else {
-      // Don't auto-lock pointer on mobile devices / touch screens
-      if (typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches) {
-        controlsRef.current?.lockPointer();
-      }
+    } else if (
+      e.nativeEvent?.isTrusted &&
+      typeof window !== 'undefined' &&
+      window.matchMedia('(pointer: fine)').matches
+    ) {
+      // Don't auto-lock pointer on mobile devices, touch screens, or non-user clicks
+      controlsRef.current?.lockPointer();
     }
   };
 
