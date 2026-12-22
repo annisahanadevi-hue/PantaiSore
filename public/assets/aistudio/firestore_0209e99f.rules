@@ -1,0 +1,80 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // User Profile Validation
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid']) &&
+             data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'lastActive']) &&
+             data.uid is string &&
+             data.uid == request.auth.uid &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 150)) &&
+             (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+             (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 50)) &&
+             (!('lastActive' in data) || (data.lastActive is string && data.lastActive.size() <= 50));
+    }
+
+    // Beach Collection Validation
+    function isValidBeachCollection(data) {
+      return data.keys().hasAll(['userId', 'collectedItemIds', 'totalCount', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'collectedItemIds', 'totalCount', 'shellCount', 'stoneCount', 'completed', 'updatedAt']) &&
+             data.userId is string &&
+             data.userId == request.auth.uid &&
+             isValidId(data.userId) &&
+             data.collectedItemIds is list &&
+             data.collectedItemIds.size() <= 25 &&
+             data.totalCount is number &&
+             data.totalCount >= 0 &&
+             data.totalCount <= 25 &&
+             (!('shellCount' in data) || (data.shellCount is number && data.shellCount >= 0 && data.shellCount <= 20)) &&
+             (!('stoneCount' in data) || (data.stoneCount is number && data.stoneCount >= 0 && data.stoneCount <= 5)) &&
+             (!('completed' in data) || data.completed is bool) &&
+             data.updatedAt is string &&
+             data.updatedAt.size() <= 50;
+    }
+
+    // User Profiles Collection: Only owner can read or write their own profile
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUserProfile(incoming());
+      allow update: if isOwner(userId) && isValidId(userId) && isValidUserProfile(incoming()) && incoming().uid == existing().uid;
+      allow delete: if false;
+    }
+
+    // Collections Progress: Only owner can access their shell and stone collection data
+    match /collections/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidBeachCollection(incoming());
+      allow update: if isOwner(userId) && isValidId(userId) && isValidBeachCollection(incoming()) && incoming().userId == existing().userId;
+      allow delete: if false;
+    }
+  }
+}

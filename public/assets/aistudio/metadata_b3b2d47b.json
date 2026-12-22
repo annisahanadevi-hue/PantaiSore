@@ -1,0 +1,6 @@
+{
+  "name": "Sunset Beach VR - Eksplorasi Pantai Sore Hari",
+  "description": "Simulasi VR interaktif first-person untuk berjalan santai dan bereksplorasi di pinggir pantai pada sore hari dengan pemandangan sunset keemasan dan deburan ombak realistis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

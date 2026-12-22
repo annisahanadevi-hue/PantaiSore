@@ -9,6 +9,7 @@ import {
   createCoastalRock,
 } from '../utils/proceduralAssets';
 import { getCollectibleById } from '../utils/shellCollection';
+import { parseEnvironmentGlbFromUrl } from '../utils/environmentGlbLoader';
 import { X, Sparkles, Compass, MapPin } from 'lucide-react';
 
 interface ItemInspectModalProps {
@@ -48,9 +49,25 @@ export const ItemInspectModal: React.FC<ItemInspectModalProps> = ({ item, onClos
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
     scene.add(ambientLight);
 
-    // Create 3D Model according to collectible or general item
-    let targetObject: THREE.Object3D;
-    if (collectible) {
+    // Create 3D Model according to collectible, bundled GLB assetUrl, or general item
+    let isCancelled = false;
+    let targetObject: THREE.Object3D = new THREE.Group();
+    if (item.assetUrl) {
+      parseEnvironmentGlbFromUrl(item.assetUrl, { groundAtBase: true })
+        .then((parsed) => {
+          if (isCancelled) return;
+          const maxDim = Math.max(parsed.dimensions.width, parsed.dimensions.height, parsed.dimensions.depth);
+          const fitScale = 1.05 / Math.max(0.1, maxDim);
+          parsed.scene.scale.setScalar(fitScale);
+          parsed.scene.position.y = -(parsed.dimensions.height * fitScale) / 2;
+          targetObject.add(parsed.scene);
+        })
+        .catch(() => {
+          if (!isCancelled) {
+            targetObject.add(createCollectible3DObject('fan_scallop', 2.4));
+          }
+        });
+    } else if (collectible) {
       targetObject = createCollectible3DObject(collectible.subType, 2.4);
     } else if (item.collectibleId) {
       targetObject = createCollectible3DObject(item.collectibleId, 2.4);
@@ -132,6 +149,7 @@ export const ItemInspectModal: React.FC<ItemInspectModalProps> = ({ item, onClos
     animate();
 
     return () => {
+      isCancelled = true;
       cancelAnimationFrame(reqId);
       dom.removeEventListener('mousedown', handleMouseDown);
       window.removeEventListener('mousemove', handleMouseMove);
@@ -164,7 +182,13 @@ export const ItemInspectModal: React.FC<ItemInspectModalProps> = ({ item, onClos
         <div className="text-center mt-1 mb-2">
           <div className="flex items-center justify-center gap-1.5 text-xs text-amber-400 font-medium mb-1 tracking-wider uppercase">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>{collectible?.type === 'stone' ? 'Koleksi Batu Unik' : 'Koleksi Kerang Pantai'}</span>
+            <span>
+              {item.type === 'structure'
+                ? 'Properti Pantai'
+                : collectible?.type === 'stone'
+                ? 'Koleksi Batu Unik'
+                : 'Koleksi Kerang Pantai'}
+            </span>
           </div>
           <h2 className="text-xl sm:text-2xl font-serif-display font-semibold text-amber-100">
             {item.name}

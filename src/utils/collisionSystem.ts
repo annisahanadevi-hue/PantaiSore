@@ -11,7 +11,7 @@
  * - Dynamic synchronization with Environment Manager (presets & uploaded GLBs).
  */
 import * as THREE from 'three';
-import { EnvironmentObjectData } from './environmentStorage';
+import type { EnvironmentObjectData } from './environmentStorage';
 
 export interface BaseCollider {
   id: string;

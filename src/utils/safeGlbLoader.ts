@@ -75,9 +75,114 @@ export class SafeTextureLoader extends THREE.Loader {
   }
 }
 
+interface SpecularGlossinessExtension {
+  diffuseFactor?: [number, number, number, number];
+  diffuseTexture?: { index: number; texCoord?: number };
+  specularFactor?: [number, number, number];
+  glossinessFactor?: number;
+  specularGlossinessTexture?: { index: number; texCoord?: number };
+}
+
+interface GLTFMaterialDef {
+  extensions?: {
+    KHR_materials_pbrSpecularGlossiness?: SpecularGlossinessExtension;
+  };
+}
+
+interface GLTFParserLike {
+  json: {
+    materials?: GLTFMaterialDef[];
+  };
+  assignTexture: (
+    materialParams: Record<string, unknown>,
+    mapName: string,
+    mapDef: { index: number; texCoord?: number },
+    colorSpace?: string
+  ) => Promise<void>;
+}
+
+/**
+ * Registers a lightweight KHR_materials_pbrSpecularGlossiness extension handler
+ * for GLTFLoader (removed from core Three.js r150+).
+ * Converts diffuse/specular/glossiness properties to MeshPhysicalMaterial so
+ * Sketchfab assets like gubuk.glb and scifi_girl_v.01.glb retain full textures.
+ */
+function registerSpecularGlossinessPlugin(loader: GLTFLoader): void {
+  loader.register((parser: unknown) => {
+    const p = parser as GLTFParserLike;
+    return {
+      name: 'KHR_materials_pbrSpecularGlossiness',
+      getMaterialType(materialIndex: number) {
+        const matDef = p.json.materials?.[materialIndex];
+        if (!matDef?.extensions?.KHR_materials_pbrSpecularGlossiness) return null;
+        return THREE.MeshPhysicalMaterial;
+      },
+      extendMaterialParams(materialIndex: number, materialParams: Record<string, unknown>) {
+        const matDef = p.json.materials?.[materialIndex];
+        const ext = matDef?.extensions?.KHR_materials_pbrSpecularGlossiness;
+        if (!ext) return Promise.resolve();
+
+        const pending: Promise<void>[] = [];
+
+        const color = new THREE.Color(1, 1, 1);
+        let opacity = 1.0;
+        if (Array.isArray(ext.diffuseFactor)) {
+          color.setRGB(
+            ext.diffuseFactor[0],
+            ext.diffuseFactor[1],
+            ext.diffuseFactor[2],
+            THREE.LinearSRGBColorSpace
+          );
+          opacity = ext.diffuseFactor[3];
+        }
+        materialParams.color = color;
+        materialParams.opacity = opacity;
+
+        if (ext.diffuseTexture !== undefined) {
+          pending.push(
+            p.assignTexture(materialParams, 'map', ext.diffuseTexture, THREE.SRGBColorSpace)
+          );
+        }
+
+        // Default metalness in GLTFLoader is 1.0 when pbrMetallicRoughness is omitted;
+        // reset to 0.0 for specular-glossiness workflow so materials aren't rendered dark metallic.
+        materialParams.metalness = 0.0;
+        const glossiness = ext.glossinessFactor !== undefined ? ext.glossinessFactor : 0.4;
+        materialParams.roughness = Math.max(0.08, Math.min(1.0, 1.0 - glossiness));
+
+        if (Array.isArray(ext.specularFactor)) {
+          const sf = ext.specularFactor;
+          const specMax = Math.max(sf[0], sf[1], sf[2]);
+          const specColor = new THREE.Color().setRGB(
+            sf[0],
+            sf[1],
+            sf[2],
+            THREE.LinearSRGBColorSpace
+          );
+          materialParams.specularColor = specColor;
+          materialParams.specularIntensity = specMax > 0.001 ? Math.min(1.0, specMax) : 0.0;
+        }
+
+        if (ext.specularGlossinessTexture !== undefined) {
+          pending.push(
+            p.assignTexture(
+              materialParams,
+              'specularColorMap',
+              ext.specularGlossinessTexture,
+              THREE.SRGBColorSpace
+            )
+          );
+        }
+
+        return Promise.all(pending).then(() => undefined);
+      },
+    };
+  });
+}
+
 /**
  * Creates a pre-configured GLTFLoader equipped with SafeTextureLoader
- * for zero-crash GLB parsing in web and iframe environments.
+ * and KHR_materials_pbrSpecularGlossiness support for zero-crash GLB parsing.
  */
 export function createSafeGLTFLoader(): GLTFLoader {
   const manager = new THREE.LoadingManager();
@@ -89,5 +194,6 @@ export function createSafeGLTFLoader(): GLTFLoader {
   manager.addHandler(/\.(png|jpe?g|webp|bmp|gif|svg)(\?.*)?$/i, safeLoader);
 
   const loader = new GLTFLoader(manager);
+  registerSpecularGlossinessPlugin(loader);
   return loader;
 }

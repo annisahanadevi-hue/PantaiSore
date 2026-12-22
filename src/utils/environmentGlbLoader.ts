@@ -37,31 +37,17 @@ export function sanitizeGeometry(geom: THREE.BufferGeometry): void {
   }
 }
 
-/**
- * Load and analyze GLB ArrayBuffer for environment/world usage
- */
-export async function parseEnvironmentGlb(
-  buffer: ArrayBuffer,
-  options?: { isWorld?: boolean }
-): Promise<ParsedEnvironmentModel> {
-  const loader = createSafeGLTFLoader();
-
-  const gltf: GLTF = await new Promise((resolve, reject) => {
-    loader.parse(
-      buffer,
-      '',
-      (loaded) => resolve(loaded),
-      (err) => reject(err)
-    );
-  });
-
-  const root = gltf.scene;
+function finalizeParsedEnvironmentModel(
+  gltf: GLTF,
+  options?: { isWorld?: boolean; groundAtBase?: boolean }
+): ParsedEnvironmentModel {
+  const rawRoot = gltf.scene;
 
   let vertexCount = 0;
   let meshCount = 0;
 
   // Sanitize, count vertices, enable shadows and adjust material tone
-  root.traverse((child) => {
+  rawRoot.traverse((child) => {
     if ((child as THREE.Mesh).isMesh) {
       meshCount++;
       const mesh = child as THREE.Mesh;
@@ -85,17 +71,36 @@ export async function parseEnvironmentGlb(
           if ('roughness' in mat && typeof mat.roughness === 'number') {
             mat.roughness = Math.max(0.2, mat.roughness);
           }
+          const stdMat = mat as THREE.MeshStandardMaterial;
+          if (stdMat.map) {
+            stdMat.map.colorSpace = THREE.SRGBColorSpace;
+          }
+          if (stdMat.emissiveMap) {
+            stdMat.emissiveMap.colorSpace = THREE.SRGBColorSpace;
+          }
+          if (stdMat.name === 'Emission_Light') {
+            stdMat.emissive = new THREE.Color(0xffd27a);
+            stdMat.emissiveIntensity = Math.max(stdMat.emissiveIntensity || 1.0, 2.2);
+          }
         });
       }
     }
   });
 
   // Calculate overall bounding box
-  const box = new THREE.Box3().setFromObject(root);
+  const box = new THREE.Box3().setFromObject(rawRoot);
   const size = new THREE.Vector3();
   box.getSize(size);
   const center = new THREE.Vector3();
   box.getCenter(center);
+
+  let sceneGroup: THREE.Group = rawRoot;
+  if (options?.groundAtBase) {
+    const wrapper = new THREE.Group();
+    rawRoot.position.set(-center.x, -box.min.y, -center.z);
+    wrapper.add(rawRoot);
+    sceneGroup = wrapper;
+  }
 
   // If bounding box is invalid or zero
   const width = Math.max(0.1, Number.isFinite(size.x) ? size.x : 1.0);
@@ -105,7 +110,6 @@ export async function parseEnvironmentGlb(
   // Suggested scale
   let suggestedScale = 1.0;
   if (options?.isWorld) {
-    // For world/island, scale so it covers reasonable beach expanse (~50-100m) if too small
     const maxDim = Math.max(width, depth);
     if (maxDim < 20) {
       suggestedScale = 50 / maxDim;
@@ -113,7 +117,6 @@ export async function parseEnvironmentGlb(
       suggestedScale = 300 / maxDim;
     }
   } else {
-    // For individual props/structures (target height ~ 2.5 - 4.5m)
     if (height > 30) {
       suggestedScale = 3.5 / height;
     } else if (height < 0.2) {
@@ -124,14 +127,14 @@ export async function parseEnvironmentGlb(
   // Animation mixer if animations exist
   let mixer: THREE.AnimationMixer | undefined;
   if (gltf.animations && gltf.animations.length > 0) {
-    mixer = new THREE.AnimationMixer(root);
+    mixer = new THREE.AnimationMixer(rawRoot);
     gltf.animations.forEach((clip) => {
       mixer?.clipAction(clip).play();
     });
   }
 
   return {
-    scene: root,
+    scene: sceneGroup,
     animations: gltf.animations || [],
     mixer,
     dimensions: {
@@ -144,6 +147,42 @@ export async function parseEnvironmentGlb(
     vertexCount,
     meshCount,
   };
+}
+
+/**
+ * Load and analyze GLB ArrayBuffer for environment/world usage
+ */
+export async function parseEnvironmentGlb(
+  buffer: ArrayBuffer,
+  options?: { isWorld?: boolean }
+): Promise<ParsedEnvironmentModel> {
+  const loader = createSafeGLTFLoader();
+
+  const gltf: GLTF = await new Promise((resolve, reject) => {
+    loader.parse(
+      buffer,
+      '',
+      (loaded) => resolve(loaded),
+      (err) => reject(err)
+    );
+  });
+
+  return finalizeParsedEnvironmentModel(gltf, options);
+}
+
+/**
+ * Load a bundled static GLB/GLTF environment asset from a local URL (offline-cached by Service Worker)
+ */
+export async function parseEnvironmentGlbFromUrl(
+  assetUrl: string,
+  options?: { isWorld?: boolean; groundAtBase?: boolean }
+): Promise<ParsedEnvironmentModel> {
+  const loader = createSafeGLTFLoader();
+  const gltf: GLTF = await loader.loadAsync(assetUrl);
+  return finalizeParsedEnvironmentModel(gltf, {
+    groundAtBase: true,
+    ...options,
+  });
 }
 
 /**

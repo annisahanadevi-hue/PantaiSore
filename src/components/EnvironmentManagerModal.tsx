@@ -14,6 +14,7 @@ import {
 } from '../utils/environmentStorage';
 import {
   parseEnvironmentGlb,
+  parseEnvironmentGlbFromUrl,
   ParsedEnvironmentModel,
   ENVIRONMENT_PRESETS,
   createPresetEnvironmentScene,
@@ -321,6 +322,8 @@ export const EnvironmentManagerModal: React.FC<EnvironmentManagerModalProps> = (
       name: modelName.trim() || existing?.name || 'Objek Pantai Baru',
       fileName: tempFileName || existing?.fileName || 'model.glb',
       fileSize: tempFileSize || existing?.fileSize || 0,
+      isBundled: existing?.isBundled,
+      assetUrl: existing?.assetUrl,
       glbData: tempGlbBuffer || existing?.glbData || undefined,
       type: modelType,
       enabled: existing ? existing.enabled : true,
@@ -391,6 +394,16 @@ export const EnvironmentManagerModal: React.FC<EnvironmentManagerModalProps> = (
         });
       } catch (e) {
         console.warn('Could not build preset preview scene:', e);
+      }
+    } else if (item.assetUrl) {
+      try {
+        const parsed = await parseEnvironmentGlbFromUrl(item.assetUrl, {
+          isWorld: item.type === 'world',
+          groundAtBase: true,
+        });
+        setParsedModel(parsed);
+      } catch (e) {
+        console.warn('Could not load bundled GLB asset for preview:', e);
       }
     } else if (item.glbData) {
       setTempGlbBuffer(item.glbData);
@@ -1278,7 +1291,13 @@ export const EnvironmentManagerModal: React.FC<EnvironmentManagerModalProps> = (
                             <div className="flex items-center gap-2">
                               <h4 className="text-sm font-bold text-neutral-100 truncate">{item.name}</h4>
                               <span className="text-[10px] px-1.5 py-0.5 rounded bg-neutral-800 text-amber-400 font-mono">
-                                {item.isPreset ? 'Preset' : item.type === 'world' ? 'World' : 'Prop'}
+                                {item.isBundled
+                                  ? 'Aset Offline'
+                                  : item.isPreset
+                                  ? 'Preset'
+                                  : item.type === 'world'
+                                  ? 'World'
+                                  : 'Prop'}
                               </span>
                             </div>
                             <p className="text-[11px] text-neutral-400 font-mono mt-0.5">
@@ -1361,20 +1380,22 @@ export const EnvironmentManagerModal: React.FC<EnvironmentManagerModalProps> = (
                           )}
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            if (window.confirm(`Hapus "${item.name}" dari pantai?`)) {
-                              await deleteEnvironmentObjectFromDB(item.id);
-                              onDeleteObject(item.id);
-                              onNotification?.(`"${item.name}" telah dihapus.`);
-                            }
-                          }}
-                          className="p-1.5 rounded-lg text-neutral-400 hover:text-red-400 hover:bg-red-500/10 transition-colors"
-                          title="Hapus Model"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {!item.isBundled && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (window.confirm(`Hapus "${item.name}" dari pantai?`)) {
+                                await deleteEnvironmentObjectFromDB(item.id);
+                                onDeleteObject(item.id);
+                                onNotification?.(`"${item.name}" telah dihapus.`);
+                              }
+                            }}
+                            className="p-1.5 rounded-lg text-neutral-400 hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                            title="Hapus Model"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
 
                       {/* INLINE EDIT DRAWER */}

@@ -1,0 +1,94 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile information for authenticated Sunset Beach VR explorers.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Unique Firebase Authentication UID of the explorer."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Public display name of the beach explorer."
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 150,
+          "description": "User email address."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "User avatar image URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "ISO timestamp of profile creation."
+        },
+        "lastActive": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "ISO timestamp of last activity in the beach simulation."
+        }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "BeachCollection": {
+      "title": "BeachCollection",
+      "description": "Shell and rare stone collection progress saved to Firestore for persistent cross-device gameplay.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Owner UID who gathered the seashells and stones."
+        },
+        "collectedItemIds": {
+          "type": "array",
+          "description": "List of collectible IDs gathered along the 400m coastline (max 25 items)."
+        },
+        "totalCount": {
+          "type": "number",
+          "description": "Total count of gathered items out of 25."
+        },
+        "shellCount": {
+          "type": "number",
+          "description": "Count of gathered shells out of 20."
+        },
+        "stoneCount": {
+          "type": "number",
+          "description": "Count of gathered rare stones out of 5."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether all 25 collectibles have been collected."
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "ISO timestamp of the most recent collection progress update."
+        }
+      },
+      "required": ["userId", "collectedItemIds", "totalCount", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Explorer profile document keyed by auth UID."
+    },
+    "/collections/{userId}": {
+      "schema": "BeachCollection",
+      "description": "Persistent shell and rare stone collection progress document for each explorer."
+    }
+  }
+}

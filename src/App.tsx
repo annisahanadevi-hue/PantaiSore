@@ -20,10 +20,12 @@ import { EnvironmentManagerModal } from './components/EnvironmentManagerModal';
 import { UnifiedSettingsModal } from './components/UnifiedSettingsModal';
 import { LoadingScreen } from './components/LoadingScreen';
 import { GestureType, FacialExpressionType } from './utils/animationStateMachine';
+import { PWAInstallButton, OfflineIndicator } from './components/PWAControls';
 import {
   CharacterModelData,
   DEFAULT_CHIBI_CHARACTER,
-  getAllStoredCharacters,
+  getBundledCharactersWithOverrides,
+  getAllAvailableCharacters,
   getStoredActiveCharacterId,
   setStoredActiveCharacterId,
 } from './utils/characterStorage';
@@ -31,7 +33,8 @@ import {
   EnvironmentObjectData,
   EnvironmentSettings,
   DEFAULT_ENVIRONMENT_SETTINGS,
-  getAllStoredEnvironmentObjects,
+  getBundledEnvironmentObjectsWithOverrides,
+  getAllAvailableEnvironmentObjects,
   getStoredEnvironmentSettings,
 } from './utils/environmentStorage';
 import {
@@ -114,26 +117,27 @@ export default function App() {
 
   // Admin 3D Character Manager (.GLB) State
   const [isAdminOpen, setIsAdminOpen] = useState<boolean>(false);
-  const [characters, setCharacters] = useState<CharacterModelData[]>([DEFAULT_CHIBI_CHARACTER]);
+  const [characters, setCharacters] = useState<CharacterModelData[]>(() => [
+    DEFAULT_CHIBI_CHARACTER,
+    ...getBundledCharactersWithOverrides(),
+  ]);
   const [activeCharacterId, setActiveCharacterId] = useState<string>(() => getStoredActiveCharacterId());
 
-  // Restore saved GLB characters from IndexedDB
+  // Restore all available characters (bundled main-app assets + local IndexedDB uploads)
   useEffect(() => {
-    getAllStoredCharacters().then((stored) => {
-      if (stored && stored.length > 0) {
-        setCharacters([DEFAULT_CHIBI_CHARACTER, ...stored]);
-      }
+    getAllAvailableCharacters().then((allChars) => {
+      setCharacters(allChars);
       const storedActiveId = getStoredActiveCharacterId();
-      if (
-        storedActiveId &&
-        (storedActiveId === DEFAULT_CHIBI_CHARACTER.id || stored.some((c) => c.id === storedActiveId))
-      ) {
+      if (storedActiveId && allChars.some((c) => c.id === storedActiveId)) {
         setActiveCharacterId(storedActiveId);
+      } else {
+        setActiveCharacterId(DEFAULT_CHIBI_CHARACTER.id);
       }
     });
   }, []);
 
-  const activeCharacter = characters.find((c) => c.id === activeCharacterId) || DEFAULT_CHIBI_CHARACTER;
+  const activeCharacter =
+    characters.find((c) => c.id === activeCharacterId) || DEFAULT_CHIBI_CHARACTER;
 
   const handleSelectActiveCharacter = (char: CharacterModelData) => {
     setActiveCharacterId(char.id);
@@ -167,17 +171,19 @@ export default function App() {
 
   // Environment 3D Models & Scene Customization State
   const [isEnvModalOpen, setIsEnvModalOpen] = useState<boolean>(false);
-  const [environmentObjects, setEnvironmentObjects] = useState<EnvironmentObjectData[]>([]);
+  const [environmentObjects, setEnvironmentObjects] = useState<EnvironmentObjectData[]>(() =>
+    getBundledEnvironmentObjectsWithOverrides()
+  );
   const [environmentSettings, setEnvironmentSettings] = useState<EnvironmentSettings>(() =>
     getStoredEnvironmentSettings()
   );
   const [customTeleportTarget, setCustomTeleportTarget] = useState<{ x: number; y: number; z: number } | null>(null);
 
-  // Restore saved Environment 3D models from IndexedDB
+  // Restore bundled main-app assets combined with local IndexedDB models
   useEffect(() => {
-    getAllStoredEnvironmentObjects().then((stored) => {
-      if (stored && stored.length > 0) {
-        setEnvironmentObjects(stored);
+    getAllAvailableEnvironmentObjects().then((allObjs) => {
+      if (allObjs && allObjs.length > 0) {
+        setEnvironmentObjects(allObjs);
       }
     });
   }, []);
@@ -441,6 +447,9 @@ export default function App() {
 
           {/* Zone 3: Primary Desktop Actions - Unified into One Settings Menu at the Top */}
           <div className="flex items-center gap-2 sm:gap-2.5">
+            {/* PWA Offline Install Action */}
+            <PWAInstallButton variant="compact" />
+
             {/* Quick Shell Collection Badge */}
             <button
               onClick={() => setIsCollectionOpen(true)}
@@ -691,7 +700,7 @@ export default function App() {
 
       {/* 7. NOTIFICATION POPUP */}
       {notification && (
-        <div className="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-40 animate-in fade-in slide-in-from-top-4 duration-300">
+        <div className="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-[80] animate-in fade-in slide-in-from-top-4 duration-300">
           <div className="bg-neutral-900/90 backdrop-blur-md border border-amber-400/40 text-amber-100 text-xs sm:text-sm px-4 sm:px-5 py-2 sm:py-2.5 rounded-full shadow-2xl flex items-center gap-2 max-w-sm sm:max-w-lg text-center">
             <Compass className="w-4 h-4 text-amber-400 shrink-0" />
             <span>{notification}</span>
@@ -775,6 +784,9 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* 12. OFFLINE STATUS INDICATOR */}
+      <OfflineIndicator />
     </div>
   );
 }

@@ -9,11 +9,18 @@ import { createSafeGLTFLoader } from '../utils/safeGlbLoader';
 import {
   CharacterModelData,
   DEFAULT_CHIBI_CHARACTER,
+  BUNDLED_CHARACTERS,
   CharacterDimensions,
   saveCharacterToDB,
   deleteCharacterFromDB,
 } from '../utils/characterStorage';
-import { analyzeGlbScene, detectCharacterClips, stabilizeInPlaceAnimation } from '../utils/customGlbRig';
+import {
+  analyzeGlbScene,
+  detectCharacterClips,
+  isInvisibleHelperMesh,
+  stabilizeInPlaceAnimation,
+  loadGltfFromCharacterConfig,
+} from '../utils/customGlbRig';
 import {
   Upload,
   User,
@@ -85,6 +92,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [isParsingModel, setIsParsingModel] = useState<boolean>(false);
   const [uploadProgress, setUploadProgress] = useState<number>(0);
+  const [confirmDeleteChar, setConfirmDeleteChar] = useState<CharacterModelData | null>(null);
+  const [isDeletingChar, setIsDeletingChar] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // 3D Preview Canvas references & state
@@ -129,6 +138,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     const updated = characters.find((c) => c.id === selectedChar.id);
     if (updated) setSelectedChar(updated);
   }, [characters, selectedChar.id]);
+
+  // Clear pending delete confirmation when panel closes
+  useEffect(() => {
+    if (!isOpen) {
+      setConfirmDeleteChar(null);
+      setIsDeletingChar(false);
+    }
+  }, [isOpen]);
 
   // --------------------------------------------------------------------------
   // 3D Three.js Preview Setup & Render Loop
@@ -277,7 +294,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       previewMixerRef.current = null;
     }
 
-    if (selectedChar.isDefault || !selectedChar.glbData) {
+    if (selectedChar.isDefault || (!selectedChar.glbData && !selectedChar.assetUrl)) {
       // Create preview procedural mannequin / placeholder representing the chibi default
       const defaultPreviewGroup = new THREE.Group();
 
@@ -328,12 +345,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
       group.add(defaultPreviewGroup);
     } else {
-      // Parse custom GLB for preview
-      const loader = createSafeGLTFLoader();
-      loader.parse(
-        selectedChar.glbData,
-        '',
-        (gltf: GLTF) => {
+      // Load bundled static assetUrl or custom ArrayBuffer GLB for preview
+      let cancelled = false;
+      loadGltfFromCharacterConfig(selectedChar)
+        .then((gltf: GLTF) => {
+          if (cancelled) return;
           const model = gltf.scene;
 
           const analysis = analyzeGlbScene(model);
@@ -344,6 +360,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           model.traverse((child) => {
             if ((child as THREE.Mesh).isMesh) {
               const mesh = child as THREE.Mesh;
+              if (isInvisibleHelperMesh(mesh)) {
+                mesh.visible = false;
+                mesh.castShadow = false;
+                mesh.receiveShadow = false;
+                return;
+              }
               mesh.castShadow = true;
               mesh.receiveShadow = true;
               if (mesh.material) {
@@ -356,15 +378,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             }
           });
 
-          // Store gltf reference for instant playback switching
           previewGltfRef.current = gltf;
 
-          // Animation preview setup
           if (gltf.animations && gltf.animations.length > 0) {
             const mixer = new THREE.AnimationMixer(model);
             previewMixerRef.current = mixer;
 
-            // Only play if isPlayingAnimation is explicitly true
             if (isPlayingAnimation) {
               const clipToPlay =
                 gltf.animations.find((c) => c.name === previewClipName) || gltf.animations[0];
@@ -377,11 +396,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           }
 
           group.add(model);
-        },
-        (err) => {
+        })
+        .catch((err) => {
           console.warn('Gagal memuat pratinjau GLB:', err);
-        }
-      );
+        });
+
+      group.scale.set(charScale, charScale, charScale);
+      group.position.y = charYOffset;
+      group.rotation.y = (charRotationY * Math.PI) / 180;
+
+      return () => {
+        cancelled = true;
+      };
     }
 
     // Apply scale, yOffset, and rotation
@@ -613,19 +639,36 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     onNotification?.('Pengaturan dikembalikan ke nilai awal.');
   };
 
-  const handleDeleteCurrent = async (charId: string) => {
-    if (charId === DEFAULT_CHIBI_CHARACTER.id) {
-      onNotification?.('Karakter bawaan tidak dapat dihapus.');
+  const requestDeleteCharacter = (char: CharacterModelData) => {
+    if (
+      char.isDefault ||
+      char.isBundled ||
+      char.id === DEFAULT_CHIBI_CHARACTER.id ||
+      BUNDLED_CHARACTERS.some((c) => c.id === char.id)
+    ) {
+      onNotification?.('Karakter bawaan aplikasi tidak dapat dihapus.');
       return;
     }
+    setConfirmDeleteChar(char);
+  };
 
-    if (window.confirm('Yakin ingin menghapus model karakter ini dari penyimpanan?')) {
-      await deleteCharacterFromDB(charId);
-      onDeleteCharacter(charId);
-      if (selectedChar.id === charId) {
+  const confirmAndDeleteCharacter = async () => {
+    if (!confirmDeleteChar || isDeletingChar) return;
+    const target = confirmDeleteChar;
+    setIsDeletingChar(true);
+    try {
+      await deleteCharacterFromDB(target.id);
+      onDeleteCharacter(target.id);
+      if (selectedChar.id === target.id) {
         setSelectedChar(DEFAULT_CHIBI_CHARACTER);
       }
-      onNotification?.('Karakter berhasil dihapus.');
+      setConfirmDeleteChar(null);
+      onNotification?.(`Karakter "${target.name}" berhasil dihapus.`);
+    } catch (err) {
+      console.error('Gagal menghapus karakter:', err);
+      onNotification?.('Gagal menghapus karakter dari penyimpanan browser.');
+    } finally {
+      setIsDeletingChar(false);
     }
   };
 
@@ -1328,9 +1371,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <span>Simpan Saja</span>
                     </button>
 
-                    {!selectedChar.isDefault && (
+                    {!selectedChar.isDefault && !selectedChar.isBundled && (
                       <button
-                        onClick={() => handleDeleteCurrent(selectedChar.id)}
+                        type="button"
+                        onClick={() => requestDeleteCharacter(selectedChar)}
                         className="py-2 px-3 rounded-xl bg-red-950/40 hover:bg-red-900/60 border border-red-500/30 text-xs font-medium text-red-200 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1498,7 +1542,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               {char.name}
                             </h4>
                             <span className="text-[10px] text-neutral-400">
-                              {char.isDefault ? 'Karakter Bawaan' : char.fileName || 'Kustom GLB'}
+                              {char.isDefault
+                                ? 'Karakter Bawaan'
+                                : char.isBundled
+                                ? 'Karakter Tambahan (Offline)'
+                                : char.fileName || 'Kustom GLB'}
                             </span>
                           </div>
                         </div>
@@ -1570,14 +1618,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </span>
                         )}
 
-                        {!char.isDefault && (
+                        {!char.isDefault && !char.isBundled && (
                           <button
+                            type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleDeleteCurrent(char.id);
+                              requestDeleteCharacter(char);
                             }}
-                            className="p-1.5 rounded-xl bg-red-950/40 hover:bg-red-900/60 text-red-300 border border-red-500/20 transition-colors"
+                            className="p-1.5 rounded-xl bg-red-950/40 hover:bg-red-900/60 text-red-300 border border-red-500/20 transition-colors cursor-pointer"
                             title="Hapus Model"
+                            aria-label={`Hapus ${char.name}`}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1614,6 +1664,53 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
         </div>
       </div>
+
+      {/* In-panel Delete Confirmation Modal (avoids sandbox-blocked window.confirm) */}
+      {confirmDeleteChar && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150"
+          onClick={() => !isDeletingChar && setConfirmDeleteChar(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-neutral-900 border border-red-500/40 p-5 shadow-2xl space-y-4 text-neutral-100"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-xl bg-red-500/15 border border-red-500/30 text-red-400 shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div className="space-y-1 min-w-0">
+                <h4 className="text-sm font-semibold text-red-200">
+                  Hapus Karakter 3D?
+                </h4>
+                <p className="text-xs text-neutral-300 leading-relaxed">
+                  Model <span className="font-semibold text-amber-300 break-words">"{confirmDeleteChar.name}"</span> akan dihapus permanen dari penyimpanan browser.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={isDeletingChar}
+                onClick={() => setConfirmDeleteChar(null)}
+                className="px-3.5 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-xs font-medium text-neutral-200 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingChar}
+                onClick={confirmAndDeleteCharacter}
+                className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-semibold text-white transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{isDeletingChar ? 'Menghapus...' : 'Ya, Hapus'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

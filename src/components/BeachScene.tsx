@@ -15,7 +15,11 @@ import { createFemaleCharacter, CharacterRig } from '../utils/characterModel';
 import { CharacterModelData } from '../utils/characterStorage';
 import { createGlbCharacterRig } from '../utils/customGlbRig';
 import { EnvironmentObjectData, EnvironmentSettings } from '../utils/environmentStorage';
-import { parseEnvironmentGlb, createPresetEnvironmentScene } from '../utils/environmentGlbLoader';
+import {
+  parseEnvironmentGlb,
+  parseEnvironmentGlbFromUrl,
+  createPresetEnvironmentScene,
+} from '../utils/environmentGlbLoader';
 import { SHELL_AND_STONE_LIST, CollectibleItem, getCollectibleById } from '../utils/shellCollection';
 import { CharacterAnimationHUD } from './CharacterAnimationHUD';
 import { GestureType, FacialExpressionType } from '../utils/animationStateMachine';
@@ -43,11 +47,12 @@ import {
 export interface InteractiveItem {
   id: string;
   name: string;
-  type: 'shell' | 'conch' | 'glass' | 'pebble' | 'log' | 'collectible';
+  type: 'shell' | 'conch' | 'glass' | 'pebble' | 'log' | 'collectible' | 'structure';
   position: THREE.Vector3;
   description: string;
   lore: string;
   collectibleId?: string;
+  assetUrl?: string;
 }
 
 interface BeachSceneProps {
@@ -800,6 +805,8 @@ export const BeachScene: React.FC<BeachSceneProps> = ({
           setHoveredPrompt(`[E / Ketuk] Ambil ${isStone ? 'Batu Unik' : 'Kerang'}: ${closestItem.name}`);
         } else if (closestItem.type === 'log') {
           setHoveredPrompt(`[E / Ketuk] Duduk di ${closestItem.name}`);
+        } else if (closestItem.type === 'structure') {
+          setHoveredPrompt(`[E / Ketuk] Periksa ${closestItem.name}`);
         } else {
           setHoveredPrompt(`[E / Ketuk] Ambil & Periksa ${closestItem.name}`);
         }
@@ -914,7 +921,7 @@ export const BeachScene: React.FC<BeachSceneProps> = ({
 
     const switchCharacter = async () => {
       // 1. If default procedural chibi character
-      if (!activeCharacter || activeCharacter.isDefault || !activeCharacter.glbData) {
+      if (!activeCharacter || activeCharacter.isDefault || (!activeCharacter.glbData && !activeCharacter.assetUrl)) {
         if (characterRigRef.current) {
           scene.remove(characterRigRef.current.root);
         }
@@ -1016,6 +1023,11 @@ export const BeachScene: React.FC<BeachSceneProps> = ({
     }
     environmentMixersRef.current.clear();
 
+    // Remove previous dynamic bundled inspection points and re-register active ones
+    interactiveItemsRef.current = interactiveItemsRef.current.filter(
+      (it) => !it.id.startsWith('env_inspect_')
+    );
+
     if (!environmentObjects || environmentObjects.length === 0) return;
 
     const loadObjects = async () => {
@@ -1027,6 +1039,56 @@ export const BeachScene: React.FC<BeachSceneProps> = ({
 
           if (item.isPreset && item.presetKey) {
             modelNode = createPresetEnvironmentScene(item.presetKey);
+          } else if (item.assetUrl) {
+            const parsed = await parseEnvironmentGlbFromUrl(item.assetUrl, {
+              isWorld: item.type === 'world',
+              groundAtBase: true,
+            });
+            if (isCancelled) return;
+            modelNode = parsed.scene;
+            if (parsed.mixer) {
+              environmentMixersRef.current.set(item.id, parsed.mixer);
+            }
+
+            if (item.id === 'bundled_tridacna_gigas') {
+              interactiveItemsRef.current.push({
+                id: `env_inspect_${item.id}`,
+                name: item.name,
+                type: 'shell',
+                position: new THREE.Vector3(item.position.x, item.position.y + 0.45, item.position.z),
+                description:
+                  'Kima Raksasa (Tridacna gigas) adalah spesies kerang terbesar di samudra tropis yang dapat tumbuh lebih dari 1,2 meter.',
+                lore: 'Terbawa pasang surut senja hingga ke tepian pasir keemasan Pantai Sore sebagai penanda alami pesisir yang asri.',
+                assetUrl: item.assetUrl,
+              });
+            } else if (item.id === 'bundled_gubuk_pantai') {
+              interactiveItemsRef.current.push({
+                id: `env_inspect_${item.id}`,
+                name: item.name,
+                type: 'structure',
+                position: new THREE.Vector3(item.position.x, item.position.y + 1.6, item.position.z),
+                description:
+                  'Gubuk kayu beratap bambu tradisional khas pesisir tropis untuk berteduh sambil menikmati angin laut dan matahari terbenam.',
+                lore: 'Dibangun oleh penduduk nelayan setempat dari bambu pilihan dan kayu pantai tahan angin asin.',
+                assetUrl: item.assetUrl,
+              });
+            } else if (item.id === 'bundled_lighthouse') {
+              // Add warm sunset beacon light inside the lantern room
+              const beaconLight = new THREE.PointLight(0xffcf77, 18, 45, 1.4);
+              beaconLight.position.set(0, 4.05, 0);
+              modelNode.add(beaconLight);
+
+              interactiveItemsRef.current.push({
+                id: `env_inspect_${item.id}`,
+                name: item.name,
+                type: 'structure',
+                position: new THREE.Vector3(item.position.x, item.position.y + 1.8, item.position.z),
+                description:
+                  'Mercusuar batu pesisir berpenampilan klasik dengan atap genteng tanah liat dan lampu suar hangat di puncaknya.',
+                lore: 'Menjadi penunjuk arah kapal-kapal nelayan sejak lama setiap kali matahari mulai tenggelam di ufuk barat.',
+                assetUrl: item.assetUrl,
+              });
+            }
           } else if (item.glbData) {
             const parsed = await parseEnvironmentGlb(item.glbData, { isWorld: item.type === 'world' });
             if (isCancelled) return;

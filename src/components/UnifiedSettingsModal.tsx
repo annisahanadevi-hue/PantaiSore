@@ -29,6 +29,7 @@ import { User as FirebaseUser } from 'firebase/auth';
 import { CharacterModelData } from '../utils/characterStorage';
 import { EnvironmentSettings } from '../utils/environmentStorage';
 import { GestureType, FacialExpressionType } from '../utils/animationStateMachine';
+import { PWAInstallButton } from './PWAControls';
 
 export type SettingsTab = 'all' | 'environment' | 'character' | 'audio' | 'cloud';
 
@@ -689,6 +690,10 @@ export const UnifiedSettingsModal: React.FC<UnifiedSettingsModalProps> = ({
                   </div>
                   <ChevronRight className="w-4 h-4 text-amber-400" />
                 </button>
+              </div>
+
+              <div className="pt-1">
+                <PWAInstallButton variant="panel" />
               </div>
             </div>
           )}

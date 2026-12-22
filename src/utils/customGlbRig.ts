@@ -26,13 +26,35 @@ export interface LoadedGlbCharacter {
 /**
  * Analyzes and calculates bounding box and dimension info of a GLTF scene
  */
+export function isInvisibleHelperMesh(obj: THREE.Object3D): boolean {
+  if (!(obj as THREE.Mesh).isMesh) return false;
+  const mesh = obj as THREE.Mesh;
+  const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  if (mats.length === 0) return false;
+  return mats.every((m) => {
+    if (!m) return false;
+    const mat = m as THREE.Material & { opacity?: number; transparent?: boolean };
+    if (mat.name === 'ground' && (mat.opacity ?? 1) <= 0.01) return true;
+    return mat.transparent === true && (mat.opacity ?? 1) <= 0.001;
+  });
+}
+
 export function analyzeGlbScene(scene: THREE.Group | THREE.Object3D): {
   dimensions: CharacterDimensions;
   center: THREE.Vector3;
   minY: number;
   maxY: number;
 } {
-  const box = new THREE.Box3().setFromObject(scene);
+  scene.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  scene.traverse((child) => {
+    if ((child as THREE.Mesh).isMesh && !isInvisibleHelperMesh(child)) {
+      box.expandByObject(child);
+    }
+  });
+  if (box.isEmpty()) {
+    box.setFromObject(scene);
+  }
   const size = new THREE.Vector3();
   const center = new THREE.Vector3();
 
@@ -107,18 +129,20 @@ export function stabilizeInPlaceAnimation(clip: THREE.AnimationClip): THREE.Anim
 }
 
 /**
- * Loads a GLTF/GLB model from an ArrayBuffer and builds a complete CharacterRig
+ * Loads a GLTF/GLB scene either from a bundled static asset URL (offline-cached) or an ArrayBuffer
  */
-export async function createGlbCharacterRig(
-  config: CharacterModelData,
-  onProgress?: (percent: number) => void
-): Promise<LoadedGlbCharacter> {
-  if (!config.glbData) {
-    throw new Error('Data biner GLB tidak ditemukan.');
+export async function loadGltfFromCharacterConfig(config: CharacterModelData): Promise<GLTF> {
+  const loader = createSafeGLTFLoader();
+
+  if (config.assetUrl) {
+    return loader.loadAsync(config.assetUrl);
   }
 
-  const loader = createSafeGLTFLoader();
-  const gltf: GLTF = await new Promise((resolve, reject) => {
+  if (!config.glbData) {
+    throw new Error('Data model 3D (.glb/.gltf) tidak ditemukan.');
+  }
+
+  return new Promise((resolve, reject) => {
     loader.parse(
       config.glbData!,
       '',
@@ -126,6 +150,16 @@ export async function createGlbCharacterRig(
       (error) => reject(error)
     );
   });
+}
+
+/**
+ * Loads a GLTF/GLB model from a bundled URL or ArrayBuffer and builds a complete CharacterRig
+ */
+export async function createGlbCharacterRig(
+  config: CharacterModelData,
+  _onProgress?: (percent: number) => void
+): Promise<LoadedGlbCharacter> {
+  const gltf: GLTF = await loadGltfFromCharacterConfig(config);
 
   const root = new THREE.Group();
   root.name = `CustomGLB_${config.name.replace(/\s+/g, '_')}`;
@@ -154,6 +188,14 @@ export async function createGlbCharacterRig(
     if ((child as THREE.Mesh).isMesh) {
       meshCount++;
       const mesh = child as THREE.Mesh;
+
+      if (isInvisibleHelperMesh(mesh)) {
+        mesh.visible = false;
+        mesh.castShadow = false;
+        mesh.receiveShadow = false;
+        return;
+      }
+
       mesh.castShadow = true;
       mesh.receiveShadow = true;
 
