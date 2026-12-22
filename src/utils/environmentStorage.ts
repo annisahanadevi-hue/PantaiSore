@@ -71,6 +71,26 @@ const LIGHTHOUSE_Z = 4.5;
 // Sink ~0.20m below center elevation so the base rests firmly on sand
 const LIGHTHOUSE_Y = Number((getBeachTerrainElevation(LIGHTHOUSE_X, LIGHTHOUSE_Z) - 0.20).toFixed(2));
 
+const BEACH_CHAIR_X = -5.2;
+const BEACH_CHAIR_Z = 3.2;
+const BEACH_CHAIR_Y = Number((getBeachTerrainElevation(BEACH_CHAIR_X, BEACH_CHAIR_Z) - 0.08).toFixed(2));
+
+const PATIO_SET_X = -10.5;
+const PATIO_SET_Z = 3.8;
+const PATIO_SET_Y = Number((getBeachTerrainElevation(PATIO_SET_X, PATIO_SET_Z) - 0.08).toFixed(2));
+
+const BEACH_KIT_X = 14.5;
+const BEACH_KIT_Z = 2.8;
+const BEACH_KIT_Y = Number((getBeachTerrainElevation(BEACH_KIT_X, BEACH_KIT_Z) - 0.12).toFixed(2));
+
+const BEACH_SCENE_X = 24.5;
+const BEACH_SCENE_Z = 5.5;
+const BEACH_SCENE_Y = Number((getBeachTerrainElevation(BEACH_SCENE_X, BEACH_SCENE_Z) - 0.10).toFixed(2));
+
+const PSX_PACK_X = -26.5;
+const PSX_PACK_Z = 6.5;
+const PSX_PACK_Y = Number((getBeachTerrainElevation(PSX_PACK_X, PSX_PACK_Z) - 0.18).toFixed(2));
+
 export const BUNDLED_ENVIRONMENT_OBJECTS: EnvironmentObjectData[] = [
   {
     id: 'bundled_tridacna_gigas',
@@ -124,6 +144,96 @@ export const BUNDLED_ENVIRONMENT_OBJECTS: EnvironmentObjectData[] = [
     receiveShadow: true,
     autoScaleApplied: 3.2,
     dimensions: { width: 1.71, height: 4.69, depth: 1.71 },
+    createdAt: 0,
+  },
+  {
+    id: 'bundled_beach_chair',
+    name: 'Kursi Pantai Santai',
+    fileName: 'beach_chair.glb',
+    fileSize: 1551888,
+    isBundled: true,
+    assetUrl: './assets/models/beach_chair.glb',
+    type: 'object',
+    enabled: true,
+    position: { x: BEACH_CHAIR_X, y: BEACH_CHAIR_Y, z: BEACH_CHAIR_Z },
+    rotation: { x: 0, y: 165, z: 0 },
+    scale: 0.45,
+    castShadow: true,
+    receiveShadow: true,
+    autoScaleApplied: 0.45,
+    dimensions: { width: 3.04, height: 2.95, depth: 5.07 },
+    createdAt: 0,
+  },
+  {
+    id: 'bundled_meja_kursi_payung',
+    name: 'Set Meja & Payung Taman',
+    fileName: 'meja_kursi_payung_taman.glb',
+    fileSize: 597568,
+    isBundled: true,
+    assetUrl: './assets/models/meja_kursi_payung_taman.glb',
+    type: 'object',
+    enabled: true,
+    position: { x: PATIO_SET_X, y: PATIO_SET_Y, z: PATIO_SET_Z },
+    rotation: { x: 0, y: 15, z: 0 },
+    scale: 1.0,
+    castShadow: true,
+    receiveShadow: true,
+    autoScaleApplied: 1.0,
+    dimensions: { width: 2.76, height: 2.69, depth: 2.76 },
+    createdAt: 0,
+  },
+  {
+    id: 'bundled_beach_kit',
+    name: 'Set Perlengkapan Pantai',
+    fileName: 'beach_kit.glb',
+    fileSize: 9006084,
+    isBundled: true,
+    assetUrl: './assets/models/beach_kit.glb',
+    type: 'object',
+    enabled: true,
+    position: { x: BEACH_KIT_X, y: BEACH_KIT_Y, z: BEACH_KIT_Z },
+    rotation: { x: 0, y: 10, z: 0 },
+    scale: 0.78,
+    castShadow: true,
+    receiveShadow: true,
+    autoScaleApplied: 0.78,
+    dimensions: { width: 12.53, height: 3.27, depth: 3.56 },
+    createdAt: 0,
+  },
+  {
+    id: 'bundled_beach_scene',
+    name: 'Area Payung & Santai Pantai',
+    fileName: 'beach_scene.glb',
+    fileSize: 2951788,
+    isBundled: true,
+    assetUrl: './assets/models/beach_scene.glb',
+    type: 'object',
+    enabled: true,
+    position: { x: BEACH_SCENE_X, y: BEACH_SCENE_Y, z: BEACH_SCENE_Z },
+    rotation: { x: 0, y: -18, z: 0 },
+    scale: 1.0,
+    castShadow: true,
+    receiveShadow: true,
+    autoScaleApplied: 1.0,
+    dimensions: { width: 6.74, height: 2.8, depth: 5.07 },
+    createdAt: 0,
+  },
+  {
+    id: 'bundled_psx_beach_pack',
+    name: 'Paket Resort Pantai',
+    fileName: 'psx_beach_pack.glb',
+    fileSize: 1042944,
+    isBundled: true,
+    assetUrl: './assets/models/psx_beach_pack.glb',
+    type: 'object',
+    enabled: true,
+    position: { x: PSX_PACK_X, y: PSX_PACK_Y, z: PSX_PACK_Z },
+    rotation: { x: 0, y: 22, z: 0 },
+    scale: 0.85,
+    castShadow: true,
+    receiveShadow: true,
+    autoScaleApplied: 0.85,
+    dimensions: { width: 10.66, height: 5.78, depth: 8.33 },
     createdAt: 0,
   },
 ];

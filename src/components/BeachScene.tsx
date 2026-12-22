@@ -380,10 +380,6 @@ export const BeachScene: React.FC<BeachSceneProps> = ({
       { x: -142, z: -6,  s: 4.5 },
       { x: -128, z: 4,   s: 3.2 },
 
-      // Mid Beach natural accent stones
-      { x: -55,  z: -14, s: 2.6, wet: true },
-      { x: 38,   z: -13, s: 2.8, wet: true },
-
       // East Rocky Outcrops (x: 110 to 145)
       { x: 125,  z: -11, s: 4.2, wet: true },
       { x: 138,  z: 6,   s: 5.0 },
@@ -1086,6 +1082,61 @@ export const BeachScene: React.FC<BeachSceneProps> = ({
                 description:
                   'Mercusuar batu pesisir berpenampilan klasik dengan atap genteng tanah liat dan lampu suar hangat di puncaknya.',
                 lore: 'Menjadi penunjuk arah kapal-kapal nelayan sejak lama setiap kali matahari mulai tenggelam di ufuk barat.',
+                assetUrl: item.assetUrl,
+              });
+            } else if (item.id === 'bundled_beach_chair') {
+              interactiveItemsRef.current.push({
+                id: `env_inspect_${item.id}`,
+                name: item.name,
+                type: 'structure',
+                position: new THREE.Vector3(item.position.x, item.position.y + 0.7, item.position.z),
+                description:
+                  'Kursi pantai santai menghadap langsung ke cakrawala ombak sunset yang hangat.',
+                lore: 'Tempat terbaik untuk menikmati semilir angin laut sore hari.',
+                assetUrl: item.assetUrl,
+              });
+            } else if (item.id === 'bundled_meja_kursi_payung') {
+              interactiveItemsRef.current.push({
+                id: `env_inspect_${item.id}`,
+                name: item.name,
+                type: 'structure',
+                position: new THREE.Vector3(item.position.x, item.position.y + 1.1, item.position.z),
+                description:
+                  'Set meja, kursi, dan payung peneduh di depan gubuk pantai bambu.',
+                lore: 'Menawarkan ruang bersantai teduh sambil menikmati suasana senja pesisir.',
+                assetUrl: item.assetUrl,
+              });
+            } else if (item.id === 'bundled_beach_kit') {
+              interactiveItemsRef.current.push({
+                id: `env_inspect_${item.id}`,
+                name: item.name,
+                type: 'structure',
+                position: new THREE.Vector3(item.position.x, item.position.y + 1.0, item.position.z),
+                description:
+                  'Perlengkapan piknik pantai lengkap: kursi lipat, payung, coolbox, handuk, boombox, dan bola pantai.',
+                lore: 'Siap menemani sore santai di sepanjang tepian pasir keemasan.',
+                assetUrl: item.assetUrl,
+              });
+            } else if (item.id === 'bundled_beach_scene') {
+              interactiveItemsRef.current.push({
+                id: `env_inspect_${item.id}`,
+                name: item.name,
+                type: 'structure',
+                position: new THREE.Vector3(item.position.x, item.position.y + 1.1, item.position.z),
+                description:
+                  'Area teduh berpayung pantai dengan kursi santai di antara tepi pantai tengah dan mercusuar.',
+                lore: 'Sudut favorit pengunjung untuk menyaksikan pergantian cahaya keemasan menuju senja.',
+                assetUrl: item.assetUrl,
+              });
+            } else if (item.id === 'bundled_psx_beach_pack') {
+              interactiveItemsRef.current.push({
+                id: `env_inspect_${item.id}`,
+                name: item.name,
+                type: 'structure',
+                position: new THREE.Vector3(item.position.x, item.position.y + 1.2, item.position.z),
+                description:
+                  'Paket properti resort pantai berisi kursi berjemur, pelampung, koktail, kelapa segar, dan tanaman palem mini.',
+                lore: 'Menambah nuansa liburan tropis klasik di sisi barat pantai.',
                 assetUrl: item.assetUrl,
               });
             }
